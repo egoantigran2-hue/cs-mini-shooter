@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CS Mini Shooter — 2v2 / 5v5</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background-color: #121212;
+    color: #fff;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  #game-wrapper {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 900px;
+    padding: 0 8px;
+  }
+  #hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    width: 100%;
+    background: #1e1e1e;
+    padding: 8px 14px;
+    border: 2px solid #333;
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    font-size: 14px;
+    font-weight: bold;
+    gap: 8px;
+  }
+  .blue-text { color: #4da6ff; }
+  .red-text { color: #ff4d4d; }
+  .diff-badge { color: #ffd54f; }
+  .mode-badge { color: #80cbc4; }
+  .rush-badge {
+    color: #00e676;
+    font-size: 12px;
+    min-width: 90px;
+    text-align: center;
+  }
+  canvas {
+    width: 100%;
+    max-width: 900px;
+    height: auto;
+    aspect-ratio: 900 / 550;
+    background-color: #2b2b2b;
+    border: 2px solid #333;
+    border-radius: 0 0 8px 8px;
+    cursor: crosshair;
+    display: block;
+  }
+  #menu {
+    position: fixed;
+    background: rgba(18, 18, 18, 0.96);
+    padding: 24px 28px;
+    border-radius: 12px;
+    border: 2px solid #444;
+    text-align: center;
+    box-shadow: 0 0 25px rgba(0,0,0,0.85);
+    z-index: 20;
+    width: 92%;
+    max-width: 520px;
+  }
+  #menu h1 {
+    margin: 0 0 12px 0;
+    font-size: 26px;
+  }
+  .section-label {
+    font-size: 13px;
+    color: #bbb;
+    margin-top: 10px;
+    margin-bottom: 6px;
+  }
+  .choice-group {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .choice-btn {
+    padding: 8px 14px;
+    font-size: 14px;
+    font-weight: bold;
+    border: 2px solid #555;
+    background: #252525;
+    color: #ddd;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .choice-btn.active {
+    background: #ffd54f;
+    color: #141414;
+    border-color: #ffd54f;
+  }
+  .team-btn {
+    padding: 11px 16px;
+    font-size: 15px;
+    font-weight: bold;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    margin: 5px;
+    transition: transform 0.1s;
+    width: 100%;
+    max-width: 360px;
+  }
+  .team-btn:hover { transform: scale(1.02); }
+  .btn-blue { background: #2979ff; color: white; }
+  .btn-red { background: #e53935; color: white; }
+  #controls-info {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #aaa;
+    text-align: center;
+  }
+
+  /* Мобильное управление */
+  #mobile-controls {
+    display: none;
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 15;
+  }
+  @media (pointer: coarse), (max-width: 768px) {
+    #mobile-controls.active {
+      display: block;
+    }
+    #controls-info {
+      display: none;
+    }
+    #hud {
+      font-size: 12px;
+      padding: 6px 10px;
+    }
+  }
+  #stick-zone {
+    position: fixed;
+    left: 18px;
+    bottom: 22px;
+    width: 126px;
+    height: 126px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    border: 2px solid rgba(255, 255, 255, 0.22);
+    pointer-events: auto;
+    touch-action: none;
+  }
+  #stick-knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 48px;
+    height: 48px;
+    margin-left: -24px;
+    margin-top: -24px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.35);
+    border: 2px solid rgba(255, 255, 255, 0.7);
+  }
+  #right-touch-pad {
+    position: fixed;
+    right: 0;
+    top: 60px;
+    width: 52%;height: calc(100% - 210px);
+    pointer-events: auto;
+    touch-action: none;
+  }
+  #mobile-actions {
+    position: fixed;
+    right: 16px;
+    bottom: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-end;
+    pointer-events: auto;
+  }
+  .wep-row {
+    display: flex;
+    gap: 6px;
+  }
+  .m-btn {
+    border: 2px solid rgba(255,255,255,0.28);
+    background: rgba(28, 28, 28, 0.78);
+    color: #fff;
+    font-weight: bold;
+    border-radius: 10px;
+    touch-action: none;
+    cursor: pointer;
+  }
+  .m-wep {
+    padding: 8px 11px;
+    font-size: 13px;
+  }
+  #btn-fire {
+    width: 86px;
+    height: 62px;
+    font-size: 15px;
+    background: rgba(229, 57, 53, 0.85);
+    border-color: rgba(255, 130, 130, 0.7);
+  }
+  #errBox {
+    display: none;
+    position: fixed;
+    bottom: 12px;
+    left: 12px;
+    background: #5c1414;
+    color: #ffd6d6;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    max-width: 600px;
+    z-index: 30;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <div id="hud">
+    <div>СЧЁТ: <span class="blue-text" id="scoreBlue">0</span> : <span class="red-text" id="scoreRed">0</span> | <span class="mode-badge" id="modeHud">2v2</span> | <span class="diff-badge" id="diffHud">Средний</span></div>
+    <div class="rush-badge" id="rushHud"></div>
+    <div id="weaponInfo">Оружие: —</div>
+    <div>HP: <span id="hpInfo">100</span> | Патроны: <span id="ammoInfo">0/0</span></div>
+  </div>
+
+  <canvas id="gameCanvas" width="900" height="550"></canvas>
+
+  <div id="controls-info">
+    ПК: <b>W A S D</b> — идти | <b>Мышь</b> — целиться и стрелять (без зажатия) | <b>1 / 2 / 3</b> — оружие | <b>R</b> — перезарядка • Телефон: левый стик, правая зона прицела и кнопки
+  </div>
+</div>
+
+<div id="mobile-controls">
+  <div id="stick-zone"><div id="stick-knob"></div></div>
+  <div id="right-touch-pad"></div>
+  <div id="mobile-actions">
+    <div class="wep-row">
+      <button type="button" class="m-btn m-wep" data-slot="0">1</button>
+      <button type="button" class="m-btn m-wep" data-slot="1">2</button>
+      <button type="button" class="m-btn m-wep" data-slot="2">3</button>
+      <button type="button" class="m-btn m-wep" id="btn-reload">R</button>
+    </div>
+    <button type="button" class="m-btn" id="btn-fire">ОГОНЬ</button>
+  </div>
+</div>
+
+<div id="menu">
+  <h1 id="menuTitle">MINI SHOOTER</h1>
+
+  <div class="section-label">1. Выбери режим:</div>
+  <div class="choice-group">
+    <button type="button" class="choice-btn mode-btn active" data-mode="2v2">2 на 2</button>
+    <button type="button" class="choice-btn mode-btn" data-mode="5v5">5 на 5</button>
+  </div>
+
+  <div class="section-label">2. Выбери сложность ИИ:</div>
+  <div class="choice-group">
+    <button type="button" class="choice-btn diff-btn" data-diff="easy">Лёгкий</button>
+    <button type="button" class="choice-btn diff-btn active" data-diff="medium">Средний</button>
+    <button type="button" class="choice-btn diff-btn" data-diff="hard">Сложный</button>
+  </div>
+
+  <div class="section-label">3. Выбери сторону:</div>
+  <button type="button" class="team-btn btn-blue" id="btnBlue">За Синих (M4A1 / USP / AWM)</button>
+  <button type="button" class="team-btn btn-red" id="btnRed">За Красных (AK-47 / Glock / AWM)</button>
+</div>
+
+<div id="errBox"></div>
+
+<script>
+const errBox = document.getElementById('errBox');
+window.addEventListener('error', (e) => {
+  errBox.style.display = 'block';
+  errBox.textContent = 'Ошибка скрипта: ' + e.message;
+});
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+/* --- ЗВУКИ ОРУЖИЯ (Web Audio API) --- */
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) audioCtx = new AudioContextClass();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+}function playGunSound(wepName, distFactor = 1) {
+  ensureAudio();
+  if (!audioCtx || distFactor <= 0.05) return;
+  const now = audioCtx.currentTime;
+  const vol = Math.min(0.35, 0.25 * distFactor);
+
+  const bufferSize = Math.floor(audioCtx.sampleRate * (wepName === 'AWM' ? 0.26 : 0.11));
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    const env = Math.pow(1 - i / bufferSize, wepName === 'AWM' ? 1.5 : 2.6);
+    data[i] = (Math.random() * 2 - 1) * env;
+  }
+
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buffer;
+
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = wepName === 'AWM' ? 'lowpass' : 'bandpass';
+  filter.frequency.setValueAtTime(
+    wepName === 'AWM' ? 950 :
+    wepName === 'AK-47' ? 1350 :
+    wepName === 'M4A1' ? 1900 :
+    wepName === 'Deagle' ? 1150 : 2400,
+    now
+  );
+  filter.Q.setValueAtTime(wepName === 'AWM' ? 0.7 : 1.3, now);
+
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(vol, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + (wepName === 'AWM' ? 0.25 : 0.1));
+
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(audioCtx.destination);
+  noise.start(now);
+
+  if (wepName === 'AWM' || wepName === 'Deagle' || wepName === 'AK-47') {
+    const osc = audioCtx.createOscillator();
+    const oscGain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(wepName === 'AWM' ? 140 : 185, now);
+    osc.frequency.exponentialRampToValueAtTime(38, now + (wepName === 'AWM' ? 0.18 : 0.08));
+    oscGain.gain.setValueAtTime(vol * 0.9, now);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, now + (wepName === 'AWM' ? 0.18 : 0.08));
+    osc.connect(oscGain);
+    oscGain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.19);
+  }
+}
+
+function playHitSound(isKill = false) {
+  ensureAudio();
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(isKill ? 920 : 620, now);
+  osc.frequency.exponentialRampToValueAtTime(isKill ? 1240 : 380, now + 0.07);
+  gain.gain.setValueAtTime(isKill ? 0.16 : 0.1, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.08);
+}
+
+/* --- НАСТРОЙКИ ИГРЫ --- */
+const DIFFICULTIES = {
+  easy: {
+    label: 'Лёгкий',
+    botSpeedMult: 0.72,
+    aimTurnSpeed: 0.045,
+    aimJitter: 0.28,
+    fireCooldownMult: 1.85,
+    extraSpread: 0.14,
+    reactionDelayMs: 550
+  },
+  medium: {
+    label: 'Средний',
+    botSpeedMult: 0.92,
+    aimTurnSpeed: 0.09,
+    aimJitter: 0.11,
+    fireCooldownMult: 1.25,
+    extraSpread: 0.05,
+    reactionDelayMs: 240
+  },
+  hard: {
+    label: 'Сложный',
+    botSpeedMult: 1.05,
+    aimTurnSpeed: 0.18,
+    aimJitter: 0.03,
+    fireCooldownMult: 0.95,
+    extraSpread: 0.015,
+    reactionDelayMs: 80
+  }
+};
+
+// Уменьшенные магазины патронов
+const WEAPONS = {
+  m4a1:   { name: 'M4A1',     damage: 24,  fireRate: 110,  speed: 14, mag: 15, spread: 0.05,  color: '#80bfff' },
+  ak47:   { name: 'AK-47',    damage: 32,  fireRate: 135,  speed: 14, mag: 15, spread: 0.08,  color: '#ff9980' },
+  usp:    { name: 'USP-S',    damage: 22,  fireRate: 220,  speed: 13, mag: 8,  spread: 0.03,  color: '#cce6ff' },
+  glock:  { name: 'Glock-18', damage: 18,  fireRate: 160,  speed: 13, mag: 12, spread: 0.06,  color: '#ffcccc' },
+  deagle: { name: 'Deagle',   damage: 55,  fireRate: 420,  speed: 16, mag: 5,  spread: 0.02,  color: '#ffd700' },
+  awm:    { name: 'AWM',      damage: 110, fireRate: 1200, speed: 24, mag: 3,  spread: 0.005, color: '#00ff88' }
+};
+
+const SPAWNS = {
+  '2v2': {
+    blue: [
+      { x: 65, y: 150 },
+      { x: 65, y: 400 }
+    ],
+    red: [
+      { x: 835, y: 150 },
+      { x: 835, y: 400 }
+    ]
+  },
+  '5v5': {blue: [
+      { x: 55, y: 85 },
+      { x: 55, y: 180 },
+      { x: 55, y: 275 },
+      { x: 55, y: 370 },
+      { x: 55, y: 465 }
+    ],
+    red: [
+      { x: 845, y: 85 },
+      { x: 845, y: 180 },
+      { x: 845, y: 275 },
+      { x: 845, y: 370 },
+      { x: 845, y: 465 }
+    ]
+  }
+};
+
+const walls = [
+  { x: 0, y: 0, w: 900, h: 15 },
+  { x: 0, y: 535, w: 900, h: 15 },
+  { x: 0, y: 0, w: 15, h: 550 },
+  { x: 885, y: 0, w: 15, h: 550 },
+  { x: 425, y: 200, w: 50, h: 150 },
+  { x: 220, y: 90, w: 70, h: 70 },
+  { x: 610, y: 90, w: 70, h: 70 },
+  { x: 220, y: 390, w: 70, h: 70 },
+  { x: 610, y: 390, w: 70, h: 70 },
+  { x: 120, y: 220, w: 25, h: 110 },
+  { x: 755, y: 220, w: 25, h: 110 }
+];
+
+let selectedMode = '2v2';
+let selectedDifficulty = 'medium';
+let playerTeam = 'blue';
+let playerEntityId = 1;
+let gameRunning = false;
+let rafId = null;
+let score = { blue: 0, red: 0 };
+let roundResetTimer = 0;
+let entities = [];
+let bullets = [];
+let tracers = [];
+let hitMarkerTimer = 0;
+let rushUntil = 0;
+let screenShake = 0;
+let keys = {};
+let mouse = { x: 450, y: 275, firePending: false };
+let mobileMove = { x: 0, y: 0 };
+let mobileFirePending = false;
+let usingTouch = false;
+
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    ensureAudio();
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedMode = btn.dataset.mode;
+    document.getElementById('modeHud').innerText = selectedMode;
+  });
+});
+
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    ensureAudio();
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedDifficulty = btn.dataset.diff;
+    document.getElementById('diffHud').innerText = DIFFICULTIES[selectedDifficulty].label;
+  });
+});
+
+function normalizeAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function rotateToward(current, target, maxStep) {
+  const diff = normalizeAngle(target - current);
+  if (Math.abs(diff) <= maxStep) return target;
+  return current + Math.sign(diff) * maxStep;
+}
+
+function cloneWep(key) {
+  const base = WEAPONS[key];
+  return { ...base, ammo: base.mag };
+}
+
+function createLoadout(team, preferDeagle = false) {
+  if (team === 'blue') {
+    return [cloneWep('m4a1'), cloneWep(preferDeagle ? 'deagle' : 'usp'), cloneWep('awm')];
+  }
+  return [cloneWep('ak47'), cloneWep(preferDeagle ? 'deagle' : 'glock'), cloneWep('awm')];
+}
+
+function buildTeamEntities(team, spawnList, startId, isPlayerSide) {
+  const teamSize = spawnList.length;
+  const playerSlot = isPlayerSide ? Math.floor(teamSize / 2) : -1;
+  const list = [];
+
+  for (let i = 0; i < teamSize; i++) {
+    const isPlayer = i === playerSlot;
+    const id = startId + i;
+    if (isPlayer) playerEntityId = id;
+
+    list.push({
+      id,
+      team,
+      x: spawnList[i].x,
+      y: spawnList[i].y,
+      r: 16,
+      hp: 100,
+      speed: isPlayer ? 3.2 : (i % 2 === 0 ? 3.1 : 2.95),
+      angle: team === 'blue' ? 0 : Math.PI,
+      isPlayer,
+      loadout: createLoadout(team, !isPlayer && i % 2 === 1),
+      curWep: isPlayer ? 0 : (i % 3 === 2 ? 2 : 0),
+      lastShot: 0,
+      reloading: false,
+      aiTimer: 0,
+      aiDir: { x: team === 'blue' ? 1 : -1, y: 0 },
+      spottedAt: 0,
+      lastTargetId: null
+    });
+  }
+  return list;
+}
+
+function initRound() {
+  bullets = [];
+  tracers = [];
+  roundResetTimer = 0;
+  rushUntil = 0;
+  mouse.firePending = false;
+  mobileFirePending = false;
+
+  const layout = SPAWNS[selectedMode] || SPAWNS['2v2'];
+  const blueList = buildTeamEntities('blue', layout.blue, 1, playerTeam === 'blue');
+  const redList = buildTeamEntities('red', layout.red, 101, playerTeam === 'red');
+  entities = [...blueList, ...redList];
+  updateHUD();
+}
+
+function startGame(team) {
+  try {
+    ensureAudio();
+    playerTeam = team;score = { blue: 0, red: 0 };
+    document.getElementById('modeHud').innerText = selectedMode;
+    document.getElementById('diffHud').innerText = DIFFICULTIES[selectedDifficulty].label;
+    document.getElementById('menu').style.display = 'none';
+    if (usingTouch || 'ontouchstart' in window) {
+      document.getElementById('mobile-controls').classList.add('active');
+    }
+    gameRunning = true;
+    initRound();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(gameLoop);
+  } catch (err) {
+    errBox.style.display = 'block';
+    errBox.textContent = 'Ошибка запуска: ' + err.message;
+  }
+}
+
+document.getElementById('btnBlue').addEventListener('click', () => startGame('blue'));
+document.getElementById('btnRed').addEventListener('click', () => startGame('red'));
+
+window.addEventListener('touchstart', () => {
+  usingTouch = true;
+  ensureAudio();
+  if (gameRunning) document.getElementById('mobile-controls').classList.add('active');
+}, { passive: true });
+
+/* --- СЕНСОРНОЕ УПРАВЛЕНИЕ --- */
+const stickZone = document.getElementById('stick-zone');
+const stickKnob = document.getElementById('stick-knob');
+let stickTouchId = null;
+
+stickZone.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  ensureAudio();
+  const t = e.changedTouches[0];
+  stickTouchId = t.identifier;
+  updateStick(t.clientX, t.clientY);
+}, { passive: false });
+
+stickZone.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  for (let t of e.changedTouches) {
+    if (t.identifier === stickTouchId) updateStick(t.clientX, t.clientY);
+  }
+}, { passive: false });
+
+function resetStick() {
+  stickTouchId = null;
+  mobileMove.x = 0;
+  mobileMove.y = 0;
+  stickKnob.style.transform = 'translate(0px, 0px)';
+}
+stickZone.addEventListener('touchend', resetStick);
+stickZone.addEventListener('touchcancel', resetStick);
+
+function updateStick(cx, cy) {
+  const rect = stickZone.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  const maxR = 42;
+  let dx = cx - centerX;
+  let dy = cy - centerY;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxR) {
+    dx = (dx / dist) * maxR;
+    dy = (dy / dist) * maxR;
+  }
+  mobileMove.x = dx / maxR;
+  mobileMove.y = dy / maxR;
+  stickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+
+const rightPad = document.getElementById('right-touch-pad');
+let aimTouchId = null;
+rightPad.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  ensureAudio();
+  const t = e.changedTouches[0];
+  aimTouchId = t.identifier;
+  updateAimFromScreen(t.clientX, t.clientY);
+}, { passive: false });
+
+rightPad.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  for (let t of e.changedTouches) {
+    if (t.identifier === aimTouchId) updateAimFromScreen(t.clientX, t.clientY);
+  }
+}, { passive: false });
+
+rightPad.addEventListener('touchend', (e) => {
+  for (let t of e.changedTouches) {
+    if (t.identifier === aimTouchId) aimTouchId = null;
+  }
+});
+
+function updateAimFromScreen(sx, sy) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  mouse.x = Math.max(0, Math.min(canvas.width, (sx - rect.left) * scaleX));
+  mouse.y = Math.max(0, Math.min(canvas.height, (sy - rect.top) * scaleY));
+}
+
+// Стрельба по одному нажатию (без зажатия)
+const btnFire = document.getElementById('btn-fire');
+btnFire.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  ensureAudio();
+  mobileFirePending = true;
+}, { passive: false });
+
+document.querySelectorAll('.m-wep').forEach(btn => {
+  btn.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    ensureAudio();
+    const p = entities.find(ent => ent.isPlayer);
+    if (p && p.hp > 0) switchWeapon(p, Number(btn.dataset.slot));
+  }, { passive: false });
+});
+
+document.getElementById('btn-reload').addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  ensureAudio();const p = entities.find(ent => ent.isPlayer);
+  if (p && p.hp > 0) reloadWeapon(p);
+}, { passive: false });
+
+/* --- КЛАВИАТУРА И МЫШЬ --- */
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (!gameRunning) return;
+  const p = entities.find(ent => ent.isPlayer);
+  if (!p || p.hp <= 0) return;
+  if (e.code === 'Digit1') switchWeapon(p, 0);
+  if (e.code === 'Digit2') switchWeapon(p, 1);
+  if (e.code === 'Digit3') switchWeapon(p, 2);
+  if (e.code === 'KeyR') reloadWeapon(p);
+});
+
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  mouse.x = (e.clientX - rect.left) * scaleX;
+  mouse.y = (e.clientY - rect.top) * scaleY;
+});
+
+// Одиночный клик — зажатие не стреляет повторно
+canvas.addEventListener('mousedown', (e) => {
+  ensureAudio();
+  if (e.button === 0 && gameRunning) {
+    mouse.firePending = true;
+  }
+});
+
+function switchWeapon(ent, index) {
+  if (ent.curWep !== index) {
+    ent.curWep = index;
+    ent.reloading = false;
+  }
+}
+
+function reloadWeapon(ent) {
+  const wep = ent.loadout[ent.curWep];
+  if (ent.reloading || wep.ammo === wep.mag) return;
+  ent.reloading = true;
+  setTimeout(() => {
+    if (ent.hp > 0) {
+      wep.ammo = wep.mag;
+      ent.reloading = false;
+    }
+  }, 1100);
+}
+
+function shoot(ent, extraSpread = 0, cooldownMult = 1) {
+  const now = Date.now();
+  const wep = ent.loadout[ent.curWep];
+  const effectiveRate = wep.fireRate * cooldownMult;
+  if (ent.reloading || now - ent.lastShot < effectiveRate) return;
+  if (wep.ammo <= 0) {
+    reloadWeapon(ent);
+    return;
+  }
+
+  ent.lastShot = now;
+  wep.ammo--;
+
+  const player = entities.find(e => e.isPlayer);
+  const dist = player ? Math.hypot(ent.x - player.x, ent.y - player.y) : 0;
+  const distFactor = ent.isPlayer ? 1 : Math.max(0, 1 - dist / 750);
+  playGunSound(wep.name, distFactor);
+
+  if (ent.isPlayer) {
+    screenShake = Math.max(screenShake, wep.name === 'AWM' ? 7 : 2.5);
+  }
+
+  const spreadAngle = ent.angle + (Math.random() - 0.5) * (wep.spread + extraSpread);
+  const muzzleX = ent.x + Math.cos(ent.angle) * 24;
+  const muzzleY = ent.y + Math.sin(ent.angle) * 24;
+
+  bullets.push({
+    x: muzzleX,
+    y: muzzleY,
+    vx: Math.cos(spreadAngle) * wep.speed,
+    vy: Math.sin(spreadAngle) * wep.speed,
+    damage: wep.damage,
+    team: ent.team,
+    ownerId: ent.id,
+    color: wep.color,
+    isAwm: wep.name === 'AWM'
+  });
+
+  tracers.push({
+    x1: muzzleX,
+    y1: muzzleY,
+    x2: muzzleX + Math.cos(spreadAngle) * 28,
+    y2: muzzleY + Math.sin(spreadAngle) * 28,
+    color: wep.color,
+    alpha: 0.9
+  });
+
+  if (wep.ammo === 0) reloadWeapon(ent);
+}
+
+function checkWallCollision(x, y, r) {
+  for (let w of walls) {
+    const closestX = Math.max(w.x, Math.min(x, w.x + w.w));
+    const closestY = Math.max(w.y, Math.min(y, w.y + w.h));
+    const dx = x - closestX;
+    const dy = y - closestY;
+    if ((dx * dx + dy * dy) < (r * r)) return true;
+  }
+  return false;
+}
+
+function hasLineOfSight(x1, y1, x2, y2) {
+  const steps = 25;
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const cx = x1 + (x2 - x1) * t;
+    const cy = y1 + (y2 - y1) * t;
+    if (checkWallCollision(cx, cy, 2)) return false;
+  }
+  return true;
+}
+
+function moveEntity(ent, dx, dy) {
+  if (!checkWallCollision(ent.x + dx, ent.y, ent.r)) ent.x += dx;
+  if (!checkWallCollision(ent.x, ent.y + dy, ent.r)) ent.y += dy;
+}
+
+function update() {
+  const diff = DIFFICULTIES[selectedDifficulty];
+  const now = Date.now();
+
+  for (let ent of entities) {
+    if (ent.hp <= 0) continue;
+
+    if (ent.isPlayer) {
+      let dx = mobileMove.x;
+      let dy = mobileMove.y;
+      if (keys['KeyW']) dy -= 1;
+      if (keys['KeyS']) dy += 1;
+      if (keys['KeyA']) dx -= 1;
+      if (keys['KeyD']) dx += 1;
+
+      const rushMult = now < rushUntil ? 1.35 : 1.0;
+      if (dx !== 0 || dy !== 0) {const len = Math.min(1, Math.hypot(dx, dy));
+        const angleMove = Math.atan2(dy, dx);
+        moveEntity(ent, Math.cos(angleMove) * len * ent.speed * rushMult, Math.sin(angleMove) * len * ent.speed * rushMult);
+      }
+
+      if (aimTouchId === null && mobileFirePending) {
+        const visibleEnemy = entities.find(e => e.team !== ent.team && e.hp > 0 && hasLineOfSight(ent.x, ent.y, e.x, e.y));
+        if (visibleEnemy) {
+          mouse.x = visibleEnemy.x;
+          mouse.y = visibleEnemy.y;
+        }
+      }
+
+      ent.angle = Math.atan2(mouse.y - ent.y, mouse.x - ent.x);
+
+      if (mouse.firePending || mobileFirePending) {
+        mouse.firePending = false;
+        mobileFirePending = false;
+        shoot(ent, 0, 1);
+      }
+    } else {
+      const enemies = entities.filter(e => e.team !== ent.team && e.hp > 0);
+      let target = null;
+      let minDist = Infinity;
+
+      for (let enemy of enemies) {
+        const d = Math.hypot(enemy.x - ent.x, enemy.y - ent.y);
+        if (d < minDist && hasLineOfSight(ent.x, ent.y, enemy.x, enemy.y)) {
+          minDist = d;
+          target = enemy;
+        }
+      }
+
+      if (target) {
+        if (ent.lastTargetId !== target.id) {
+          ent.lastTargetId = target.id;
+          ent.spottedAt = now;
+        }
+
+        const jitter = Math.sin(now * 0.008 + ent.id) * diff.aimJitter;
+        const desiredAngle = Math.atan2(target.y - ent.y, target.x - ent.x) + jitter;
+        ent.angle = rotateToward(ent.angle, desiredAngle, diff.aimTurnSpeed);
+
+        const moveSpeed = ent.speed * diff.botSpeedMult;
+        if (minDist > 190) {
+          moveEntity(ent, Math.cos(ent.angle) * moveSpeed * 0.72, Math.sin(ent.angle) * moveSpeed * 0.72);
+        }
+
+        const reacted = (now - ent.spottedAt) >= diff.reactionDelayMs;
+        const angleDiff = Math.abs(normalizeAngle(desiredAngle - ent.angle));
+        if (reacted && angleDiff < 0.35) {
+          shoot(ent, diff.extraSpread, diff.fireCooldownMult);
+        }
+      } else {
+        ent.lastTargetId = null;
+        const moveSpeed = ent.speed * diff.botSpeedMult;
+        ent.aiTimer--;
+        if (ent.aiTimer <= 0) {
+          ent.aiTimer = 40 + Math.random() * 50;
+          const randAngle = Math.random() * Math.PI * 2;
+          const toCenter = Math.atan2(275 - ent.y, 450 - ent.x);
+          const finalAngle = (randAngle + toCenter) / 2;
+          ent.aiDir = { x: Math.cos(finalAngle), y: Math.sin(finalAngle) };
+        }
+        ent.angle = rotateToward(ent.angle, Math.atan2(ent.aiDir.y, ent.aiDir.x), diff.aimTurnSpeed * 0.8);
+        moveEntity(ent, ent.aiDir.x * moveSpeed * 0.85, ent.aiDir.y * moveSpeed * 0.85);
+      }
+    }
+  }
+
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    b.x += b.vx;
+    b.y += b.vy;
+
+    if (checkWallCollision(b.x, b.y, 3)) {
+      bullets.splice(i, 1);
+      continue;
+    }
+
+    for (let ent of entities) {
+      if (ent.hp > 0 && ent.team !== b.team) {
+        if (Math.hypot(ent.x - b.x, ent.y - b.y) < ent.r + 3) {
+          const wasAlive = ent.hp > 0;
+          ent.hp -= b.damage;
+          const killed = wasAlive && ent.hp <= 0;
+
+          if (b.ownerId === playerEntityId) {
+            hitMarkerTimer = 8;
+            playHitSound(killed);
+            if (killed) {
+              rushUntil = now + 2200;
+            }
+          }
+
+          bullets.splice(i, 1);
+          break;
+        }
+      }
+    }
+  }
+
+  if (hitMarkerTimer > 0) hitMarkerTimer--;
+  if (screenShake > 0) screenShake = Math.max(0, screenShake - 0.5);
+
+  for (let i = tracers.length - 1; i >= 0; i--) {
+    tracers[i].alpha -= 0.14;
+    if (tracers[i].alpha <= 0) tracers.splice(i, 1);
+  }
+
+  const blueAlive = entities.some(e => e.team === 'blue' && e.hp > 0);
+  const redAlive = entities.some(e => e.team === 'red' && e.hp > 0);
+
+  if ((!blueAlive || !redAlive) && roundResetTimer === 0) {
+    if (blueAlive) score.blue++;
+    else if (redAlive) score.red++;
+    roundResetTimer = 90;
+  }if (roundResetTimer > 0) {
+    roundResetTimer--;
+    if (roundResetTimer === 0) initRound();
+  }
+
+  updateHUD();
+}
+
+function updateHUD() {
+  const now = Date.now();
+  document.getElementById('scoreBlue').innerText = score.blue;
+  document.getElementById('scoreRed').innerText = score.red;
+  document.getElementById('modeHud').innerText = selectedMode;
+  document.getElementById('rushHud').innerText = now < rushUntil ? '⚡ РАШ x1.35' : '';
+  const p = entities.find(e => e.isPlayer);
+  if (p) {
+    const wep = p.loadout[p.curWep];
+    document.getElementById('hpInfo').innerText = Math.max(0, p.hp);
+    document.getElementById('weaponInfo').innerText = `Оружие: ${wep.name} (1-Осн, 2-Пист, 3-AWM)`;
+    document.getElementById('ammoInfo').innerText = p.reloading ? 'ПЕРЕЗАРЯДКА...' : `${wep.ammo}/${wep.mag}`;
+  }
+}
+
+function drawOperator(ent) {
+  const isBlue = ent.team === 'blue';
+  const bodyColor = isBlue ? '#1e5fd6' : '#c62828';
+  const shoulderColor = isBlue ? '#3d8bff' : '#ef5350';
+  const helmetColor = isBlue ? '#154399' : '#8e1b1b';
+
+  ctx.save();
+  ctx.translate(ent.x, ent.y);
+  ctx.rotate(ent.angle);
+
+  ctx.fillStyle = shoulderColor;
+  ctx.beginPath();
+  ctx.roundRect(-9, -15, 18, 30, 7);
+  ctx.fill();
+  ctx.strokeStyle = ent.isPlayer ? '#ffffff' : '#141414';
+  ctx.lineWidth = ent.isPlayer ? 2.5 : 1.8;
+  ctx.stroke();
+
+  const wepName = ent.loadout[ent.curWep].name;
+  ctx.fillStyle = '#1b1b1b';
+  if (wepName === 'AWM') {
+    ctx.fillRect(6, 2, 26, 5);
+    ctx.fillStyle = '#2e7d32';
+    ctx.fillRect(8, 2, 12, 5);
+  } else if (wepName === 'M4A1' || wepName === 'AK-47') {
+    ctx.fillRect(6, 3, 20, 5);
+    ctx.fillStyle = wepName === 'AK-47' ? '#8d4e2a' : '#3a3a3a';
+    ctx.fillRect(8, 3, 10, 5);
+  } else {
+    ctx.fillRect(7, 4, 12, 4);
+  }
+
+  ctx.fillStyle = bodyColor;
+  ctx.beginPath();
+  ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = helmetColor;
+  ctx.beginPath();
+  ctx.arc(-1, 0, 7.5, Math.PI * 0.5, Math.PI * 1.5);
+  ctx.fill();
+
+  ctx.restore();
+
+  if (ent.isPlayer || (!ent.isPlayer && ent.team === playerTeam)) {
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ent.isPlayer ? '#ffffff' : '#90caf9';
+    ctx.fillText(ent.isPlayer ? 'ТЫ' : 'БОТ', ent.x, ent.y - 31);
+  }
+
+  ctx.fillStyle = '#000';
+  ctx.fillRect(ent.x - 16, ent.y - 25, 32, 5);
+  ctx.fillStyle = ent.hp > 40 ? '#4caf50' : '#ff9800';
+  ctx.fillRect(ent.x - 16, ent.y - 25, 32 * (Math.max(0, ent.hp) / 100), 5);
+}
+
+function draw() {
+  ctx.save();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (screenShake > 0) {
+    const sx = (Math.random() - 0.5) * screenShake * 2;
+    const sy = (Math.random() - 0.5) * screenShake * 2;
+    ctx.translate(sx, sy);
+  }
+
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 50) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += 50) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+
+  for (let w of walls) {
+    ctx.fillStyle = '#5c5346';
+    ctx.fillRect(w.x, w.y, w.w, w.h);
+    ctx.strokeStyle = '#3b352c';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(w.x, w.y, w.w, w.h);
+  }
+
+  for (let tr of tracers) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, tr.alpha);
+    ctx.strokeStyle = tr.color;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(tr.x1, tr.y1);
+    ctx.lineTo(tr.x2, tr.y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  for (let b of bullets) {
+    ctx.fillStyle = b.color;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.isAwm ? 4 : 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  for (let ent of entities) {
+    if (ent.hp <= 0) {
+      ctx.strokeStyle = '#666';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(ent.x - 8, ent.y - 8); ctx.lineTo(ent.x + 8, ent.y + 8);
+      ctx.moveTo(ent.x + 8, ent.y - 8); ctx.lineTo(ent.x - 8, ent.y + 8);
+      ctx.stroke();
+      continue;
+    }drawOperator(ent);
+  }
+
+  if (hitMarkerTimer > 0) {
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    ctx.strokeStyle = '#ffeb3b';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, cy - 10); ctx.lineTo(cx - 4, cy - 4);
+    ctx.moveTo(cx + 10, cy - 10); ctx.lineTo(cx + 4, cy - 4);
+    ctx.moveTo(cx - 10, cy + 10); ctx.lineTo(cx - 4, cy + 4);
+    ctx.moveTo(cx + 10, cy + 10); ctx.lineTo(cx + 4, cy + 4);
+    ctx.stroke();
+  }
+
+  if (roundResetTimer > 0) {
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    ctx.fillRect(0, 220, canvas.width, 110);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 36px sans-serif';
+    ctx.textAlign = 'center';
+    const blueAlive = entities.some(e => e.team === 'blue' && e.hp > 0);
+    ctx.fillText(blueAlive ? 'ПОБЕДА СИНИХ!' : 'ПОБЕДА КРАСНЫХ!', canvas.width / 2, 285);
+  }
+
+  ctx.restore();
+}
+
+function gameLoop() {
+  if (!gameRunning) return;
+  try {
+    update();
+    draw();
+  } catch (err) {
+    errBox.style.display = 'block';
+    errBox.textContent = 'Ошибка цикла: ' + err.message;
+  }
+  rafId = requestAnimationFrame(gameLoop);
+}
+</script>
+</body>
+</html>
